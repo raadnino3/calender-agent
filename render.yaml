@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: calendar-agent
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node src/server.js
+    envVars:
+      # Set this in the Render dashboard, NOT here. Never commit a key.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      # Public demo protection: per-visitor and total daily caps.
+      - key: LIMIT_PER_IP_HOUR
+        value: "8"
+      - key: LIMIT_GLOBAL_DAY
+        value: "300"

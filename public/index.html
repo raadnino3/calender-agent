@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EFF1F5;
+    --card:#FFFFFF;
+    --ink:#151A24;
+    --ink-soft:#5A6273;
+    --rule:#D7DCE4;
+    --blue:#1F4E8C;
+    --blue-soft:#E4EBF5;
+    --amber:#8F5D0E;
+    --amber-soft:#F6EEDD;
+    --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono:"Roboto Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:880px;margin:0 auto;padding:40px 24px 80px}
+
+  .byline{font-size:14px;font-weight:600;color:var(--ink-soft);margin:0 0 6px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+  h1{font-weight:800;font-size:clamp(34px,6vw,52px);line-height:1.05;letter-spacing:-.03em;margin:22px 0 14px}
+  .lede{color:var(--ink-soft);max-width:56ch;margin:0 0 30px;font-size:18px}
+
+  .panel{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:22px;margin-bottom:14px}
+  .panel-title{font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 18px}
+
+  /* ---- upload ---- */
+  .drop{
+    display:block;
+    width:100%;
+    border:2px dashed var(--rule);
+    border-radius:4px;
+    padding:26px;
+    text-align:center;
+    cursor:pointer;
+    background:#FCFDFE;
+  }
+  .drop:hover,.drop.over{border-color:var(--blue);background:var(--blue-soft)}
+  .drop strong{color:var(--blue)}
+  .drop p{margin:6px 0 0;font-size:14px;color:var(--ink-soft)}
+  input[type=file]{display:none}
+
+  .files{list-style:none;margin:14px 0 0;padding:0}
+  .files li{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    font-size:14px;padding:9px 12px;border:1px solid var(--rule);border-radius:3px;margin-bottom:6px;
+  }
+  .files .kind{font-family:var(--mono);font-size:11px;color:var(--ink-soft)}
+  .files button{background:none;border:0;color:var(--ink-soft);cursor:pointer;font-size:18px;line-height:1;padding:0 4px}
+  .files button:hover{color:#A32B2B}
+
+  details.paste{margin-top:12px}
+  details.paste summary{font-size:14px;color:var(--blue);cursor:pointer}
+  textarea{
+    width:100%;min-height:120px;margin-top:10px;resize:vertical;
+    border:1px solid var(--rule);border-radius:3px;padding:12px;
+    font-family:var(--body);font-size:15px;color:var(--ink);background:#FCFDFE;
+  }
+
+  /* ---- preferences ---- */
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+  .f{grid-column:span 2}
+  .f-days{grid-column:span 6}
+  .f label{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+  .f label em{font-style:normal;font-weight:400;color:var(--ink-soft)}
+  .f input,.f select{
+    width:100%;border:1px solid var(--rule);border-radius:3px;padding:10px 12px;
+    font-family:var(--body);font-size:16px;color:var(--ink);background:#FCFDFE;
+  }
+  input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+  .days{display:flex;flex-wrap:wrap;gap:6px}
+  .day{
+    font-family:var(--mono);font-size:12px;border:1px solid var(--rule);background:transparent;
+    color:var(--ink-soft);border-radius:20px;padding:7px 14px;cursor:pointer;
+  }
+  .day.on{background:var(--blue);border-color:var(--blue);color:#fff}
+
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+  button.go{
+    font-family:var(--body);font-weight:700;font-size:15px;background:var(--blue);color:#fff;
+    border:0;border-radius:3px;padding:12px 26px;cursor:pointer;
+  }
+  button.go:hover{background:#173B69}
+  button.go[disabled]{background:var(--ink-soft);cursor:default}
+
+  /* ---- pipeline trace ---- */
+  .trace{display:none;background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:22px;margin-bottom:14px}
+  .trace.on{display:block}
+  .stage{display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--rule);opacity:.32}
+  .stage:last-child{border-bottom:0}
+  .stage.running,.stage.done{opacity:1}
+  .stage .num{font-family:var(--mono);font-size:12px;color:var(--ink-soft);font-weight:500}
+  .stage.done .num{color:var(--blue)}
+  .stage .name{font-size:15px}
+  .stage.done .name{font-weight:500}
+  .stage .note{font-family:var(--mono);font-size:12px;color:var(--ink-soft);text-align:right}
+  .stage .detail{display:block;color:var(--amber);font-size:11.5px;margin-top:2px}
+  .stage.running .note::after{content:"";display:inline-block;width:6px;height:6px;margin-left:2px;border-radius:50%;background:var(--blue);animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
+
+  /* ---- results ---- */
+  .count{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:32px 0 12px}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 8px}
+  .actions a{
+    font-size:14px;font-weight:600;text-decoration:none;background:var(--blue);color:#fff;
+    border-radius:3px;padding:11px 18px;
+  }
+  .actions a.alt{background:transparent;color:var(--blue);border:1px solid var(--rule)}
+
+  .day-group{background:var(--card);border:1px solid var(--rule);border-radius:3px;padding:14px 18px;margin-bottom:8px}
+  .day-group h4{margin:0 0 8px;font-size:14px;font-weight:700}
+  .blk{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:5px 0;font-size:15px}
+  .blk .when{font-family:var(--mono);font-size:13px;color:var(--ink-soft)}
+  .blk .what strong{font-weight:600}
+  .blk .what span{color:var(--ink-soft);font-size:13px}
+
+  .msg{background:var(--card);border:1px solid var(--rule);border-left:3px solid var(--amber);border-radius:3px;padding:18px 20px;font-size:15px;margin-bottom:10px}
+  .msg.good{border-left-color:var(--blue)}
+  .msg h4{margin:0 0 8px;font-size:15px}
+  .msg ul{margin:6px 0 0;padding-left:20px}
+  .msg li{font-size:14px;margin-bottom:3px}
+
+  footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--rule);font-size:13px;color:var(--ink-soft);max-width:62ch}
+
+  @media (max-width:600px){
+    .wrap{padding:28px 16px 60px}
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .f{grid-column:span 1}
+    .f-days{grid-column:span 2}
+    .blk{grid-template-columns:1fr}
+    .stage{grid-template-columns:26px 1fr;gap:10px}
+    .stage .note{grid-column:2;text-align:left}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="byline">Raad Nino</p>
+  <h1>Calendar Agent</h1>
+  <p class="lede">
+    Upload your syllabi. The agent pulls out every deadline, then books study time
+    around your classes and hands you a calendar file.
+  </p>
+
+  <div class="panel">
+    <p class="panel-title">1. Your syllabi</p>
+
+    <label class="drop" id="drop" for="file">
+      <strong>Choose PDF files</strong> or drag them here
+      <p>One per course. Up to 8 files, 12 MB total.</p>
+    </label>
+    <input type="file" id="file" accept=".pdf,.txt,.md" multiple>
+
+    <ul class="files" id="fileList"></ul>
+
+    <details class="paste">
+      <summary>No PDF? Paste syllabus text instead</summary>
+      <textarea id="pasted" placeholder="Paste the course schedule: assignment names, due dates, exam dates, weights..."></textarea>
+    </details>
+  </div>
+
+  <div class="panel">
+    <p class="panel-title">2. How you study</p>
+    <div class="grid">
+      <div class="f">
+        <label for="sessionMinutes">Session length</label>
+        <select id="sessionMinutes">
+          <option value="45">45 minutes</option>
+          <option value="60">1 hour</option>
+          <option value="90" selected>1.5 hours</option>
+          <option value="120">2 hours</option>
+        </select>
+      </div>
+      <div class="f">
+        <label for="maxHoursPerDay">Max per day</label>
+        <select id="maxHoursPerDay">
+          <option value="2">2 hours</option>
+          <option value="3">3 hours</option>
+          <option value="4" selected>4 hours</option>
+          <option value="6">6 hours</option>
+          <option value="8">8 hours</option>
+        </select>
+      </div>
+      <div class="f">
+        <label for="bufferDays">Finish before due <em>days</em></label>
+        <select id="bufferDays">
+          <option value="0">Same day</option>
+          <option value="1" selected>1 day early</option>
+          <option value="2">2 days early</option>
+          <option value="3">3 days early</option>
+        </select>
+      </div>
+      <div class="f">
+        <label for="dayStart">Earliest</label>
+        <input id="dayStart" type="time" value="09:00">
+      </div>
+      <div class="f">
+        <label for="dayEnd">Latest</label>
+        <input id="dayEnd" type="time" value="22:00">
+      </div>
+      <div class="f f-days">
+        <label>Days you'll study</label>
+        <div class="days" id="days"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="go" id="go">Build my schedule</button>
+    </div>
+  </div>
+
+  <div class="trace" id="trace">
+    <p class="panel-title">What the agent does</p>
+    <div id="stages"></div>
+  </div>
+
+  <div id="out"></div>
+
+  <footer>
+    A passion project by Raad Nino. Study time estimates are approximations from your
+    syllabi, not guarantees. Always check dates against the official course page.
+  </footer>
+
+</div>
+
+<script>
+const DAY_CODES = ["MON","TUE","WED","THU","FRI","SAT","SUN"];
+const files = [];
+let stages = [];
+
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), fileInput = $("file"), fileList = $("fileList");
+const go = $("go"), trace = $("trace"), stagesEl = $("stages"), out = $("out");
+
+// --- day toggles ---
+$("days").innerHTML = DAY_CODES
+  .map(d => `<button type="button" class="day on" data-d="${d}">${d[0]+d.slice(1,3).toLowerCase()}</button>`)
+  .join("");
+$("days").addEventListener("click", (e) => {
+  const b = e.target.closest(".day");
+  if (b) b.classList.toggle("on");
+});
+
+// --- file handling ---
+fileInput.addEventListener("change", (e) => addFiles([...e.target.files]));
+["dragenter","dragover"].forEach(ev =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => addFiles([...e.dataTransfer.files]));
+
+function addFiles(list) {
+  for (const f of list) {
+    if (files.length >= 8) break;
+    if (!/\.(pdf|txt|md)$/i.test(f.name)) continue;
+    files.push(f);
+  }
+  renderFiles();
+}
+
+function renderFiles() {
+  fileList.innerHTML = files.map((f, i) => `
+    <li>
+      <span>${escape(f.name)} <span class="kind">${(f.size/1024).toFixed(0)} KB</span></span>
+      <button type="button" data-i="${i}" title="Remove">&times;</button>
+    </li>`).join("");
+}
+fileList.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) { files.splice(Number(b.dataset.i), 1); renderFiles(); }
+});
+
+fetch("/api/stages").then(r => r.json()).then(s => { stages = s; });
+
+// --- run ---
+go.addEventListener("click", run);
+
+function readAsBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]);
+    r.onerror = () => rej(new Error("Could not read " + file.name));
+    r.readAsDataURL(file);
+  });
+}
+
+function prefs() {
+  return {
+    sessionMinutes: Number($("sessionMinutes").value),
+    maxHoursPerDay: Number($("maxHoursPerDay").value),
+    bufferDays: Number($("bufferDays").value),
+    dayStart: $("dayStart").value || "09:00",
+    dayEnd: $("dayEnd").value || "22:00",
+    studyDays: [...document.querySelectorAll(".day.on")].map(b => b.dataset.d),
+  };
+}
+
+function drawTrace() {
+  trace.classList.add("on");
+  stagesEl.innerHTML = stages.map((s, i) => `
+    <div class="stage" id="st-${s.id}">
+      <span class="num">${String(i+1).padStart(2,"0")}</span>
+      <span class="name">${s.label}</span>
+      <span class="note"></span>
+    </div>`).join("");
+}
+
+async function run() {
+  const pasted = $("pasted").value.trim();
+  if (!files.length && !pasted) {
+    out.innerHTML = `<div class="msg">Add at least one syllabus PDF, or paste the text of one.</div>`;
+    return;
+  }
+  const p = prefs();
+  if (!p.studyDays.length) {
+    out.innerHTML = `<div class="msg">Pick at least one day you can study.</div>`;
+    return;
+  }
+
+  go.disabled = true;
+  go.textContent = "Reading";
+  out.innerHTML = "";
+  drawTrace();
+
+  try {
+    const inputs = [];
+    for (const f of files) {
+      inputs.push(/\.pdf$/i.test(f.name)
+        ? { kind: "pdf", data: await readAsBase64(f), name: f.name }
+        : { kind: "text", text: await f.text(), name: f.name });
+    }
+    if (pasted) inputs.push({ kind: "text", text: pasted, name: "pasted text" });
+
+    const res = await fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs, prefs: p, planId: "web" }),
+    });
+
+    // Stream newline-delimited JSON so the trace fills in as work completes.
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (line.trim()) handle(JSON.parse(line));
+      }
+    }
+  } catch (err) {
+    out.innerHTML = `<div class="msg">Something went wrong: ${escape(err.message)}</div>`;
+  }
+
+  go.disabled = false;
+  go.textContent = "Build my schedule";
+}
+
+function handle({ event, data }) {
+  if (event === "stage") {
+    const el = $("st-" + data.id);
+    if (!el) return;
+    el.className = "stage " + data.status;
+    const note = el.querySelector(".note");
+    note.textContent = data.note || (data.status === "running" ? "working" : "");
+    if (data.detail) {
+      const extra = document.createElement("span");
+      extra.className = "detail";
+      extra.textContent = data.detail;
+      note.appendChild(extra);
+    }
+  }
+  if (event === "results") render(data);
+  if (event === "failed") {
+    out.innerHTML = `<div class="msg">${escape(data.message)}</div>`;
+  }
+}
+
+function render(d) {
+  let html = "";
+
+  if (d.failures?.length) {
+    html += `<div class="msg"><h4>Could not read ${d.failures.length} file(s)</h4><ul>` +
+      d.failures.map(f => `<li>${escape(f.name)}: ${escape(f.message)}</li>`).join("") +
+      `</ul></div>`;
+  }
+
+  // Shortfalls first. If the plan does not fit, that is the most important thing
+  // on the page, not a footnote under a list of blocks.
+  if (d.shortfalls?.length) {
+    html += `<div class="msg"><h4>Not enough time for ${d.shortfalls.length} item(s)</h4>
+      <ul>` + d.shortfalls.map(s =>
+        `<li><strong>${escape(s.course)} ${escape(s.item)}</strong> (due ${s.due}):
+         ${s.plannedHours}h planned of ${s.neededHours}h needed</li>`).join("") + `</ul>
+      <p style="font-size:14px;margin:10px 0 0">Free up more days, raise your daily limit,
+      or accept less preparation on these.</p></div>`;
+  }
+
+  if (d.diff && !d.diff.isFirst && d.diff.moved?.length) {
+    html += `<div class="msg good"><h4>Moved since your last plan</h4><ul>` +
+      d.diff.moved.map(m =>
+        `<li>${escape(m.course)} ${escape(m.item)}: ${m.from} &rarr; ${m.to}</li>`).join("") +
+      `</ul></div>`;
+  }
+
+  if (!d.blocks?.length) {
+    html += `<div class="msg">No study blocks were scheduled. That usually means every deadline
+      has already passed, or the days and hours you picked leave no room.</div>`;
+    out.innerHTML = html;
+    return;
+  }
+
+  const courses = d.courses.map(c => c.course).join(", ");
+  html += `<p class="count">${d.blocks.length} study blocks &middot; ${d.hours} hours &middot; ${escape(courses)}</p>`;
+
+  html += `<div class="actions">
+    <a href="/api/download?token=${d.token}">Download study plan (.ics)</a>
+    <a class="alt" href="/api/download?token=${d.token}&kind=deadlines">Download deadlines (.ics)</a>
+  </div>
+  <p style="font-size:13.5px;color:var(--ink-soft);margin:0 0 8px">
+    Import into Google Calendar, Apple Calendar, or Outlook. In Google Calendar:
+    Settings &rarr; Import &amp; export &rarr; select the file.
+  </p>`;
+
+  // Group by day so it reads like a week, not a list of rows.
+  const byDate = {};
+  for (const b of d.blocks) (byDate[b.date] ||= []).push(b);
+
+  html += Object.entries(byDate).slice(0, 21).map(([date, blocks]) => {
+    const label = new Date(date + "T12:00:00")
+      .toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    return `<div class="day-group">
+      <h4>${label}</h4>` +
+      blocks.map(b => `
+        <div class="blk">
+          <span class="when">${b.start} &ndash; ${b.end}</span>
+          <span class="what"><strong>${escape(b.course)}: ${escape(b.item)}</strong>
+            <span>&middot; ${escape(b.reason)}</span></span>
+        </div>`).join("") +
+    `</div>`;
+  }).join("");
+
+  const shown = Object.keys(byDate).slice(0, 21).length;
+  if (Object.keys(byDate).length > shown) {
+    html += `<p style="font-size:14px;color:var(--ink-soft)">
+      ${Object.keys(byDate).length - shown} more days are in the calendar file.</p>`;
+  }
+
+  out.innerHTML = html;
+}
+
+function escape(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+}
+</script>
+</body>
+</html>

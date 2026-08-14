@@ -1,0 +1,17 @@
+{
+  "name": "calendar-agent",
+  "version": "1.0.0",
+  "description": "AI agent that reads course syllabi and builds a study schedule around classes and deadlines",
+  "type": "module",
+  "main": "src/cli.js",
+  "engines": { "node": ">=20.6.0" },
+  "scripts": {
+    "web": "node --env-file=.env src/server.js",
+    "web:demo": "node src/server.js --no-llm",
+    "start": "node --env-file=.env src/cli.js",
+    "demo": "node src/cli.js --no-llm",
+    "check": "node --env-file=.env src/check.js",
+    "serve": "node src/server.js"
+  },
+  "license": "MIT"
+}
